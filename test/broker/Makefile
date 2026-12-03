@@ -305,6 +305,7 @@ endif
 	./16-config-huge.py
 	./16-config-includedir.py
 	./16-config-missing.py
+	./16-config-preserve-persistence.py
 	./16-config-parse-errors-without-tls.py
 ifeq ($(WITH_TLS),yes)
 	./16-config-parse-errors-tls.py

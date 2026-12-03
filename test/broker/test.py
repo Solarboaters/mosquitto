@@ -251,6 +251,7 @@ tests = [
     (4, './16-config-huge.py'),
     (1, './16-config-includedir.py'),
     (1, './16-config-missing.py'),
+    (1, './16-config-preserve-persistence.py'),
     (1, './16-config-parse-errors-tls.py'),
     (1, './16-config-parse-errors-tls-psk.py'),
     (1, './16-config-parse-errors-without-tls.py'),

@@ -333,7 +333,8 @@ static void report_features(void)
 }
 
 
-static void post_shutdown_cleanup(void)
+/* Only a broker which reached its main loop may replace the saved database. */
+static void post_shutdown_cleanup(bool save_persistence)
 {
 	struct mosquitto *ctxt, *ctxt_tmp;
 
@@ -353,7 +354,11 @@ static void post_shutdown_cleanup(void)
 	broker_control__cleanup();
 
 #ifdef WITH_PERSISTENCE
-	persist__backup(true);
+	if(save_persistence){
+		persist__backup(true);
+	}
+#else
+	UNUSED(save_persistence);
 #endif
 	session_expiry__remove_all();
 
@@ -456,28 +461,28 @@ int main(int argc, char *argv[])
 	config__init(&config);
 	rc = config__parse_args(&config, argc, argv);
 	if(rc == MOSQ_ERR_UNKNOWN){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return MOSQ_ERR_SUCCESS;
 	}else if(rc != MOSQ_ERR_SUCCESS){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
 	if(config.test_configuration){
 		if(!db.config_file){
 			log__printf(NULL, MOSQ_LOG_ERR, "Please provide a configuration file to test.");
-			post_shutdown_cleanup();
+			post_shutdown_cleanup(false);
 			return MOSQ_ERR_INVAL;
 		}else{
 			log__printf(NULL, MOSQ_LOG_INFO, "Configuration file is OK.");
-			post_shutdown_cleanup();
+			post_shutdown_cleanup(false);
 			return MOSQ_ERR_SUCCESS;
 		}
 	}
 
 	rc = keepalive__init();
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
@@ -487,13 +492,13 @@ int main(int argc, char *argv[])
 	 */
 	rc = drop_privileges(&config);
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 	/* Set umask based on environment variable */
 	rc = set_umask();
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
@@ -504,14 +509,14 @@ int main(int argc, char *argv[])
 
 	rc = pid__write();
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
 	rc = db__open(&config);
 	if(rc != MOSQ_ERR_SUCCESS){
 		log__printf(NULL, MOSQ_LOG_ERR, "Error: Couldn't open database.");
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
@@ -519,7 +524,7 @@ int main(int argc, char *argv[])
 	 * logging to topics */
 	rc = log__init(&config);
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 	log__printf(NULL, MOSQ_LOG_INFO, "mosquitto version %s starting", VERSION);
@@ -532,12 +537,12 @@ int main(int argc, char *argv[])
 
 	rc = plugin__load_all();
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 	rc = mosquitto_security_init(false);
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
@@ -552,13 +557,13 @@ int main(int argc, char *argv[])
 
 	rc = mux__init();
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
 	rc = listeners__start();
 	if(rc){
-		post_shutdown_cleanup();
+		post_shutdown_cleanup(false);
 		return rc;
 	}
 
@@ -579,7 +584,7 @@ int main(int argc, char *argv[])
 
 	rc = mosquitto_main_loop(g_listensock, g_listensock_count);
 
-	post_shutdown_cleanup();
+	post_shutdown_cleanup(true);
 
 	return rc;
 }
